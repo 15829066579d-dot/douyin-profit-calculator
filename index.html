@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抖音小品利润测算器</title>
+<style>
+:root{--blue:#2563eb;--sky:#eaf2ff;--ink:#17233b;--muted:#64748b;--line:#dbeafe;--good:#059669;--bad:#dc2626}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:linear-gradient(180deg,#eff6ff,#fff 320px)}
+header{max-width:1080px;margin:auto;padding:36px 20px 10px}h1{margin:0;font-size:34px}p{color:var(--muted)}
+main{max-width:1080px;margin:auto;padding:16px 20px 48px;display:grid;grid-template-columns:360px 1fr;gap:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 12px 32px rgba(37,99,235,.08)}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}input{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{border:0;border-radius:11px;padding:11px 16px;background:var(--blue);color:#fff;font-weight:650;cursor:pointer}
+button.secondary{background:var(--sky);color:var(--blue)}.actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.big{font-size:38px;font-weight:800}.good{color:var(--good)}.bad{color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.stat{background:var(--sky);border-radius:13px;padding:13px}.stat b{display:block;font-size:19px;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eef2f7}.del{background:#fff;color:var(--bad);padding:4px 8px}
+.note{font-size:13px;line-height:1.7}@media(max-width:820px){main{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><h1>抖音小品利润测算器</h1><p>上架前先算清楚：扣掉进价、运费、平台费、达人佣金和退货损耗，一单到底赚多少。</p></header>
+<main>
+<section class="card">
+<label>产品名</label><input id="name" placeholder="例如：静电除毛刷">
+<div class="grid">
+<div><label>售价 ¥</label><input id="price" type="number" step="0.01" value="49.9"></div>
+<div><label>进价 ¥</label><input id="cost" type="number" step="0.01" value="12"></div>
+<div><label>运费 ¥</label><input id="shipping" type="number" step="0.01" value="4"></div>
+<div><label>包装 ¥</label><input id="packaging" type="number" step="0.01" value="1"></div>
+<div><label>平台费率 %</label><input id="platformRate" type="number" step="0.1" value="5"></div>
+<div><label>达人佣金 %</label><input id="commissionRate" type="number" step="0.1" value="15"></div>
+<div><label>退货率 %</label><input id="returnRate" type="number" step="0.1" value="8"></div>
+<div><label>单次退货损耗 ¥</label><input id="returnLoss" type="number" step="0.01" value="6"></div>
+<div><label>运费险 ¥</label><input id="insurance" type="number" step="0.01" value="0.5"></div>
+</div>
+<div class="actions"><button id="add">加入对比表</button><button class="secondary" id="export">导出 CSV</button></div>
+<p class="note">费率和损耗请按你的类目、店铺和合作方式填写；页面里的数字只是示例，不是平台统一标准。</p>
+</section>
+<section class="card">
+<div>单均净利</div><div class="big" id="net">—</div><div id="verdict"></div>
+<div class="stats">
+<div class="stat">净利率<b id="margin">—</b></div><div class="stat">保本售价<b id="breakEven">—</b></div>
+<div class="stat">投入回报<b id="roi">—</b></div><div class="stat">选品评分<b id="score">—</b></div>
+</div>
+<h3>产品对比</h3>
+<table><thead><tr><th>产品</th><th>售价</th><th>单均净利</th><th>净利率</th><th>评分</th><th>结论</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+</main>
+<script type="module">
+import { calculate } from "./core.js";
+const ids=["name","price","cost","shipping","packaging","platformRate","commissionRate","returnRate","returnLoss","insurance"];
+const el=id=>document.getElementById(id);
+let products=JSON.parse(localStorage.getItem("dpc-products")||"[]");
+function read(){const o={};for(const id of ids)o[id]=id==="name"?el(id).value.trim():Number(el(id).value||0);return o}
+function money(v){return v==null?"算不出":"¥"+Number(v).toFixed(2)}
+function render(){
+ const r=calculate(read());
+ el("net").textContent=money(r.netProfit);el("net").className="big "+(r.netProfit>=0?"good":"bad");
+ el("verdict").textContent=r.verdict;el("margin").textContent=r.margin.toFixed(1)+"%";
+ el("breakEven").textContent=money(r.breakEvenPrice);el("roi").textContent=r.roi.toFixed(1)+"%";el("score").textContent=r.score+" / 100";
+ el("rows").innerHTML=products.map((p,i)=>{const x=calculate(p);return `<tr><td>${escapeHtml(p.name||"未命名")}</td><td>${money(p.price)}</td><td>${money(x.netProfit)}</td><td>${x.margin.toFixed(1)}%</td><td>${x.score}</td><td>${x.verdict}</td><td><button class="del" data-i="${i}">删除</button></td></tr>`}).join("")||'<tr><td colspan="7">还没有产品，先在左边算一个，再加入对比。</td></tr>';
+ document.querySelectorAll(".del").forEach(b=>b.onclick=()=>{products.splice(Number(b.dataset.i),1);save();render()});
+}
+function save(){localStorage.setItem("dpc-products",JSON.stringify(products))}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+ids.forEach(id=>el(id).addEventListener("input",render));
+el("add").onclick=()=>{products.push(read());products.sort((a,b)=>calculate(b).score-calculate(a).score);save();render()};
+el("export").onclick=()=>{
+ const head="产品,售价,进价,运费,包装,平台费率%,达人佣金%,退货率%,退货损耗,运费险,单均净利,净利率%,评分,结论\n";
+ const body=products.map(p=>{const r=calculate(p);return [p.name,p.price,p.cost,p.shipping,p.packaging,p.platformRate,p.commissionRate,p.returnRate,p.returnLoss,p.insurance,r.netProfit,r.margin,r.score,r.verdict].map(v=>`"${String(v??"").replaceAll('"','""')}"`).join(",")}).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+head+body],{type:"text/csv"}));a.download="douyin-profit.csv";a.click();URL.revokeObjectURL(a.href);
+};
+render();
+</script>
+</body></html>
